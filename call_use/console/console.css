@@ -1,0 +1,24 @@
+:root { color-scheme: light dark; font: 16px/1.45 system-ui, sans-serif; }
+body { margin: 0 auto; padding: 2rem 1.25rem; max-width: 70rem; background: Canvas; color: CanvasText; }
+h1, h2, p { margin: 0 0 .6rem; }
+.eyebrow { font-size: .75rem; font-weight: 750; letter-spacing: .13em; }
+header { margin-bottom: 1.5rem; }
+main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; }
+.card { border: 1px solid GrayText; border-radius: .85rem; padding: 1.2rem; min-width: 0; }
+form { display: grid; gap: .55rem; }
+label { font-weight: 650; }
+input, textarea, button { font: inherit; padding: .5rem .65rem; border-radius: .45rem; }
+input, textarea { border: 1px solid GrayText; resize: vertical; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+.controls { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; margin: .75rem 0; }
+.hint, #stream-status, #chat-status { font-size: .9rem; }
+#status { font-weight: 650; }
+#error { overflow-wrap: anywhere; }
+#messages { height: clamp(16rem, 42vh, 34rem); overflow: auto; display: flex; flex-direction: column;
+  gap: .55rem; padding: .7rem; margin-bottom: .8rem; border: 1px solid GrayText; border-radius: .5rem; }
+.message { align-self: flex-start; max-width: 87%; padding: .45rem .65rem; border-radius: .55rem;
+  background: color-mix(in srgb, CanvasText 9%, Canvas); white-space: pre-wrap; overflow-wrap: anywhere; }
+.message.operator { align-self: flex-end; background: color-mix(in srgb, Highlight 20%, Canvas); }
+.message strong { display: block; font-size: .8rem; }
+@media (max-width: 720px) { main { grid-template-columns: 1fr; } }
