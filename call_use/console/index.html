@@ -11,16 +11,21 @@
   <script src="./console.js" defer></script>
 </head>
 <body>
-  <header>
-    <p class="eyebrow">TALKTO / OPERATOR CONSOLE</p>
-    <h1>Phone calls</h1>
-    <p>Start a call, follow the conversation, and steer the AI as it talks.</p>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">TALKTO / OPERATOR CONSOLE</p>
+      <h1>Phone calls</h1>
+      <p>Start a call, follow the conversation, and steer the AI as it talks.</p>
+    </div>
+    <nav class="top-nav" aria-label="Console pages">
+      <a href="./history.html">Call history &rarr;</a>
+    </nav>
   </header>
   <main>
     <section class="card key-bar" aria-label="API key">
       <label for="key">Local API key</label>
       <input id="key" form="dial" type="password" required autocomplete="off">
-      <p class="hint">Used for contacts and calls. It stays in this page only.</p>
+      <p class="hint">Used for contacts, calls and history. Kept for this browser tab only.</p>
     </section>
     <section class="card contacts" aria-labelledby="contacts-title">
       <div class="card-header">

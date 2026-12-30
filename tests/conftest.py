@@ -11,6 +11,15 @@ mocks are in place when test modules do their own top-level imports.
 import sys
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _isolated_call_history(tmp_path_factory, monkeypatch):
+    """Never let tests write call records into the real ~/.call-use folder."""
+    monkeypatch.setenv("CALL_USE_LOG_DIR", str(tmp_path_factory.mktemp("call-logs")))
+
+
 # ---------------------------------------------------------------------------
 # Common livekit module mocks (shared across all test files)
 # ---------------------------------------------------------------------------

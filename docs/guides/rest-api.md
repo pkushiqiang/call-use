@@ -304,6 +304,14 @@ curl -X DELETE http://localhost:8000/contacts/3f9a1c2b -H "X-API-Key: $API_KEY"
 The list holds up to 1000 contacts (`409` when full). You can also edit the CSV by hand
 (header `name,phone,notes,id`); rows with an invalid phone number or no name are skipped.
 
+### Call history: GET /history, GET /history/{id}, DELETE /history/{id}
+
+Finished calls are saved as one JSON file each in `CALL_USE_LOG_DIR` (default
+`~/.call-use/logs`, owner-only permissions). `GET /history` returns newest-first
+summaries (time, contact, phone, result, duration); `GET /history/{id}` returns the full record
+with metadata, transcript and events; `DELETE /history/{id}` removes it. Ids must look like
+`call-…`/`task-…`; anything else is a `404`. The console's **Call history** page uses these.
+
 ## Rate limiting
 
 The REST API includes a sliding-window rate limiter per API key.

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>TalkTo | Call History</title>
+  <link rel="stylesheet" href="./console.css">
+  <script src="./history.js" defer></script>
+</head>
+<body>
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">TALKTO / OPERATOR CONSOLE</p>
+      <h1>Call history</h1>
+      <p>Past calls with their details and transcripts.</p>
+    </div>
+    <nav class="top-nav" aria-label="Console pages">
+      <a href="./">&larr; Back to console</a>
+    </nav>
+  </header>
+  <main>
+    <section class="card key-bar" aria-label="API key">
+      <label for="key">Local API key</label>
+      <input id="key" type="password" autocomplete="off">
+      <p class="hint">Used for contacts, calls and history. Kept for this browser tab only.</p>
+    </section>
+    <section class="card" aria-labelledby="calls-title">
+      <div class="card-header">
+        <h2 id="calls-title">Calls</h2>
+      </div>
+      <form id="filters" class="filters" role="search" aria-label="Filter calls">
+        <label for="search">Phone</label>
+        <input id="search" type="search" list="contact-options" inputmode="tel"
+          placeholder="Type a number or pick a contact" autocomplete="off">
+        <datalist id="contact-options"></datalist>
+        <label for="filter-result">Result</label>
+        <select id="filter-result">
+          <option value="">Any result</option>
+          <option value="completed">Completed</option>
+          <option value="failed">Failed</option>
+          <option value="no_answer">No answer</option>
+          <option value="busy">Busy</option>
+          <option value="voicemail">Voicemail</option>
+          <option value="timeout">Timed out</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="error">Error</option>
+        </select>
+        <label for="filter-duration">Duration</label>
+        <select id="filter-duration">
+          <option value="">Any length</option>
+          <option value="0-30">Under 30s</option>
+          <option value="30-120">30s – 2m</option>
+          <option value="120-600">2m – 10m</option>
+          <option value="600-">Over 10m</option>
+        </select>
+        <label for="filter-from">Started from</label>
+        <input id="filter-from" type="date">
+        <label for="filter-to">Started to</label>
+        <input id="filter-to" type="date">
+        <div class="filter-actions">
+          <button id="refresh" type="button">Refresh</button>
+          <button id="clear-filters" type="button">Clear filters</button>
+        </div>
+      </form>
+      <p id="list-status" class="hint" role="status">Enter your API key to load calls.</p>
+      <ul id="call-list" class="call-list" aria-label="Past calls"></ul>
+    </section>
+    <section class="card" aria-labelledby="detail-title">
+      <div class="card-header">
+        <h2 id="detail-title">Call details</h2>
+        <button id="delete-call" type="button" hidden>Delete call</button>
+      </div>
+      <p id="detail-status" class="hint" role="status">Select a call to see its details.</p>
+      <div id="detail" hidden>
+        <dl id="call-meta" class="model-info call-meta"></dl>
+        <h3>Instructions</h3>
+        <p id="call-instructions" class="instructions"></p>
+        <h3>Transcript</h3>
+        <div id="transcript" class="transcript" role="log" aria-label="Call transcript"></div>
+        <details>
+          <summary>Events (<span id="event-count">0</span>)</summary>
+          <ol id="events" class="events"></ol>
+        </details>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

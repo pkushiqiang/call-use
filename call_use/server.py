@@ -17,6 +17,7 @@ from livekit.protocol.models import DataPacket
 from pydantic import BaseModel, Field
 
 from call_use.contacts import ContactListFull, ContactStore
+from call_use.history import HistoryStore
 from call_use.llm_config import _openai_models, _reasoning_config_error, _reasoning_effort
 from call_use.operator_stream import stream_call_events
 from call_use.phone import validate_caller_id, validate_phone_number
@@ -61,11 +62,16 @@ class CallStatusResponse(BaseModel):
     participants: list[str]
 
 
-def create_app(api_key: str | None = None, contacts: ContactStore | None = None) -> FastAPI:
+def create_app(
+    api_key: str | None = None,
+    contacts: ContactStore | None = None,
+    history: HistoryStore | None = None,
+) -> FastAPI:
     """Create Call-Use FastAPI application.
 
     ``contacts`` defaults to a CSV store at ``CALL_USE_CONTACTS_FILE`` or
-    ``~/.call-use/contacts.csv``.
+    ``~/.call-use/contacts.csv``. ``history`` defaults to the call records in
+    ``CALL_USE_LOG_DIR`` or ``~/.call-use/logs``.
     """
     api_key = api_key or os.environ.get("API_KEY")
     if not api_key:
@@ -164,6 +170,25 @@ def create_app(api_key: str | None = None, contacts: ContactStore | None = None)
         if not contact_store.delete(contact_id):
             raise HTTPException(404, "Contact not found")
         return {"status": "deleted", "id": contact_id}
+
+    history_store = history or HistoryStore()
+
+    @app.get("/history", dependencies=[Depends(verify_api_key_dep)])
+    def list_history():
+        return {"calls": history_store.list_calls()}
+
+    @app.get("/history/{call_id}", dependencies=[Depends(verify_api_key_dep)])
+    def get_history(call_id: str):
+        record = history_store.get_call(call_id)
+        if record is None:
+            raise HTTPException(404, "Call not found")
+        return record
+
+    @app.delete("/history/{call_id}", dependencies=[Depends(verify_api_key_dep)])
+    def delete_history(call_id: str):
+        if not history_store.delete_call(call_id):
+            raise HTTPException(404, "Call not found")
+        return {"status": "deleted", "id": call_id}
 
     @app.get("/console-config", dependencies=[Depends(verify_api_key_dep)])
     async def console_config():
