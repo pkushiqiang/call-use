@@ -140,6 +140,33 @@ async function readTranscript(call) {
   }
 }
 
+// ---- Model settings ----
+
+let configKey = null;
+
+async function loadConfig(key) {
+  const response = await request(key, "/console-config");
+  const config = await response.json();
+  $("llm-model").textContent = config.llm_model || "unknown";
+  $("reasoning-effort").textContent = config.reasoning_effort || "default";
+  configKey = key;
+  return config;
+}
+
+async function refreshModelInfo() {
+  const key = $("key").value;
+  if (!key || key === configKey) return;
+  try {
+    await loadConfig(key);
+  } catch (error) {
+    $("llm-model").textContent = error.status === 401 ? "API key not accepted" : "Unavailable";
+    $("reasoning-effort").textContent = "–";
+    configKey = null;
+  }
+}
+
+$("key").addEventListener("change", () => refreshModelInfo());
+
 // ---- Contacts ----
 
 function selectContact(contact) {
@@ -188,6 +215,7 @@ async function loadContacts() {
   try {
     const response = await request(key, "/contacts");
     contacts = (await response.json()).contacts;
+    void refreshModelInfo();
     if (selected && !contacts.some((c) => c.id === selected.id)) selectContact(null);
     renderContacts();
     $("contacts-status").textContent = contacts.length ? `${contacts.length} contacts` : "No contacts yet.";
@@ -206,6 +234,27 @@ async function deleteContact(contact) {
     return;
   }
   await loadContacts();
+}
+
+function setContactsExpanded(expanded) {
+  const button = $("toggle-contacts");
+  $("contacts-body").hidden = !expanded;
+  button.setAttribute("aria-expanded", String(expanded)); // CSS rotates the chevron
+  button.setAttribute("aria-label", expanded ? "Collapse contacts" : "Expand contacts");
+  try {
+    window.localStorage?.setItem("contactsCollapsed", expanded ? "0" : "1");
+  } catch {
+    // Storage can be unavailable (private mode); the toggle still works.
+  }
+}
+
+$("toggle-contacts").addEventListener("click", () => {
+  setContactsExpanded($("contacts-body").hidden);
+});
+try {
+  if (window.localStorage?.getItem("contactsCollapsed") === "1") setContactsExpanded(false);
+} catch {
+  // Ignore unavailable storage and keep the default (expanded).
 }
 
 $("load-contacts").addEventListener("click", () => loadContacts());
@@ -244,13 +293,16 @@ $("dial").addEventListener("submit", async (event) => {
   const key = $("key").value;
   const phone = $("phone").value.trim();
   const instructions = $("instructions").value.trim();
+  if (!key) {
+    $("error").textContent = "Enter your API key at the top first.";
+    return;
+  }
   if (!phone || !instructions) return;
   starting = true;
   $("error").textContent = "";
   render();
   try {
-    const config = await request(key, "/console-config");
-    const {livekit_url: url} = await config.json();
+    const {livekit_url: url} = await loadConfig(key);
     if (!url) throw new Error("Set LIVEKIT_URL on the server before starting a call.");
     const payload = {phone_number: phone, instructions};
     if (selected && selected.phone === phone) {

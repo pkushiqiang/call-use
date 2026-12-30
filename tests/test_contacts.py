@@ -222,6 +222,16 @@ def test_console_has_contacts_panel(client):
     assert 'id="contact-list"' in page and 'id="add-contact"' in page
 
 
+def test_console_layout_key_above_contacts_and_toggle(client):
+    page = client.get("/console/").text
+    # API key sits above the Contacts pane and still belongs to the dial form.
+    assert page.index('id="key"') < page.index('id="contacts-title"') < page.index('id="dial"')
+    assert '<input id="key" form="dial"' in page
+    # Collapse arrow in the Contacts header controls the pane body.
+    assert 'id="toggle-contacts"' in page and 'aria-controls="contacts-body"' in page
+    assert 'id="contacts-body"' in page
+
+
 def test_create_app_default_store_uses_env_path(monkeypatch, tmp_path):
     monkeypatch.setenv("CALL_USE_CONTACTS_FILE", str(tmp_path / "env.csv"))
     c = TestClient(create_app(api_key=API_KEY))
