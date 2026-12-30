@@ -82,3 +82,110 @@ test("does not send while paused and preserves the draft if sending fails", asyn
   assert.match(api.lookup("chat-status").textContent, /HTTP 409.*note was kept/);
   assert.equal(api.lookup("messages").nodes.length, 0);
 });
+
+test("loads contacts as text, and calling one sends its name and notes with the call", async () => {
+  const requests = [];
+  const contacts = [
+    {id: "c1", name: "<img src=x onerror=alert(1)>", phone: "+12025551234", notes: "Ask for Dr. Lee"},
+    {id: "c2", name: "Plumber", phone: "+12025551235", notes: ""},
+  ];
+  const fetch = async (path, options) => {
+    requests.push([path, options]);
+    if (path === "/contacts") return Response.json({contacts});
+    if (path === "/console-config") return Response.json({livekit_url: "wss://example.test"});
+    if (path === "/calls") return Response.json({task_id: "call-1", livekit_token: "t"});
+    return new Promise(() => {}); // status poll + transcript stream stay pending
+  };
+  const nodes = new Map();
+  function element() {
+    return {
+      value: "", nodes: [], handlers: {},
+      addEventListener(name, handler) { this.handlers[name] = handler; },
+      append(...n) { this.nodes.push(...n); },
+      replaceChildren(...n) { this.nodes = n; },
+      hasAttribute(name) { return Object.hasOwn(this, name); },
+      removeAttribute(name) { delete this[name]; },
+    };
+  }
+  const $ = (id) => { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); };
+  runInNewContext(source, {
+    fetch, AbortController, TextDecoderStream, URL, URLSearchParams, encodeURIComponent,
+    document: {getElementById: $, createElement: element, createTextNode: (text) => text},
+    window: {addEventListener() {}, confirm: () => true},
+    setTimeout,
+  });
+
+  $("key").value = "secret";
+  await $("load-contacts").handlers.click();
+  assert.equal(requests[0][0], "/contacts");
+  assert.equal(requests[0][1].headers["X-API-Key"], "secret");
+  const items = $("contact-list").nodes;
+  assert.equal(items.length, 2);
+  const [who, callButton] = items[0].nodes;
+  assert.equal(who.nodes[0].textContent, contacts[0].name); // textContent, never innerHTML
+  assert.equal($("contacts-status").textContent, "2 contacts");
+
+  callButton.handlers.click();
+  assert.equal($("phone").value, "+12025551234");
+  assert.match($("selected-contact").textContent, /^Calling /);
+
+  $("instructions").value = "Confirm my appointment";
+  await $("dial").handlers.submit({preventDefault() {}});
+  const call = requests.find(([path]) => path === "/calls");
+  assert.deepEqual(JSON.parse(call[1].body), {
+    phone_number: "+12025551234",
+    instructions: "Confirm my appointment",
+    user_info: {contact_name: contacts[0].name, contact_notes: "Ask for Dr. Lee"},
+  });
+
+  // Editing the number by hand drops the selection.
+  $("phone").value = "+12025559999";
+  $("phone").handlers.input();
+  assert.equal($("selected-contact").textContent, "");
+});
+
+test("adds and deletes contacts through the API", async () => {
+  const requests = [];
+  let list = [];
+  const fetch = async (path, options = {}) => {
+    requests.push([path, options.method ?? "GET", options.body]);
+    if (path === "/contacts" && options.method === "POST") {
+      list = [{id: "n1", ...JSON.parse(options.body)}];
+      return Response.json(list[0], {status: 201});
+    }
+    if (path === "/contacts/n1" && options.method === "DELETE") { list = []; return Response.json({}); }
+    if (path === "/contacts") return Response.json({contacts: list});
+    throw new Error("unexpected " + path);
+  };
+  const nodes = new Map();
+  function element() {
+    return {
+      value: "", nodes: [], handlers: {},
+      addEventListener(name, handler) { this.handlers[name] = handler; },
+      append(...n) { this.nodes.push(...n); },
+      replaceChildren(...n) { this.nodes = n; },
+      hasAttribute(name) { return Object.hasOwn(this, name); },
+      removeAttribute(name) { delete this[name]; },
+    };
+  }
+  const $ = (id) => { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); };
+  runInNewContext(source, {
+    fetch, AbortController, TextDecoderStream, URL, URLSearchParams, encodeURIComponent,
+    document: {getElementById: $, createElement: element, createTextNode: (text) => text},
+    window: {addEventListener() {}, confirm: () => true},
+  });
+
+  $("key").value = "secret";
+  $("contact-name").value = " Vet ";
+  $("contact-phone").value = "+12025551234";
+  await $("add-contact").handlers.submit({preventDefault() {}});
+  assert.deepEqual(requests[0], ["/contacts", "POST", JSON.stringify({name: "Vet", phone: "+12025551234", notes: ""})]);
+  assert.equal($("contact-name").value, "");
+  assert.equal($("contact-list").nodes.length, 1);
+
+  const deleteButton = $("contact-list").nodes[0].nodes[2];
+  await deleteButton.handlers.click();
+  assert.ok(requests.some(([p, m]) => p === "/contacts/n1" && m === "DELETE"));
+  assert.equal($("contact-list").nodes.length, 0);
+  assert.equal($("contacts-status").textContent, "No contacts yet.");
+});

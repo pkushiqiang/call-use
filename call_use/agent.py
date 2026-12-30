@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import os
+import sys
 import time
 import uuid
 from typing import Any
@@ -27,6 +28,15 @@ from livekit.plugins import deepgram, noise_cancellation, openai, silero
 from livekit.protocol.sip import CreateSIPParticipantRequest
 
 from call_use.evidence import EvidencePipeline
+from call_use.llm_config import (  # noqa: F401  (re-exported for callers/tests)
+    DEFAULT_LLM_MODEL,
+    DEFAULT_TTS_MODEL,
+    VALID_REASONING_EFFORTS,
+    _openai_models,
+    _reasoning_config_error,
+    _reasoning_effort,
+    validate_llm_config,
+)
 from call_use.models import (
     CallEvent,
     CallEventType,
@@ -548,10 +558,26 @@ class _LiveKitCallAgent(Agent):
 
         VALID_VOICES = {"alloy", "echo", "fable", "onyx", "nova", "shimmer"}
         tts_voice = task.voice_id if task.voice_id in VALID_VOICES else "alloy"
+        llm_model, tts_model = _openai_models()
+        llm_kwargs: dict[str, Any] = {"model": llm_model}
+        reasoning_effort = _reasoning_effort()
+        config_error = _reasoning_config_error(llm_model, reasoning_effort)
+        if config_error:
+            # Sending it would make OpenAI reject every turn; talk without it instead.
+            logger.error("%s Not sending reasoning_effort for this call.", config_error)
+            reasoning_effort = None
+        if reasoning_effort is not None:
+            llm_kwargs["reasoning_effort"] = reasoning_effort
+        logger.info(
+            "Using OpenAI LLM model=%s reasoning_effort=%s TTS model=%s",
+            llm_model,
+            reasoning_effort or "default",
+            tts_model,
+        )
         session: Any = AgentSession(
             stt=deepgram.STT(model="nova-3", language="en-US"),
-            llm=openai.LLM(model="gpt-4o"),
-            tts=openai.TTS(model="gpt-4o-mini-tts", voice=tts_voice),
+            llm=openai.LLM(**llm_kwargs),
+            tts=openai.TTS(model=tts_model, voice=tts_voice),
             vad=silero.VAD.load(),
             turn_detection="vad",
             min_endpointing_delay=0.6,
@@ -749,4 +775,9 @@ async def entrypoint(ctx: JobContext):
 
 def main():
     """CLI entrypoint for call-use-worker."""
+    errors = validate_llm_config()
+    if errors:
+        for err in errors:
+            print(f"call-use-worker: configuration error: {err}", file=sys.stderr)
+        raise SystemExit(2)
     cli.run_app(server)

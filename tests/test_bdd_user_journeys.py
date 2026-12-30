@@ -610,7 +610,7 @@ class TestCLIUserExperienceBDD:
         runner = CliRunner()
         result = runner.invoke(main, ["doctor"])
         assert result.exit_code == 0
-        assert "7 passed" in result.output
+        assert "8 passed" in result.output
         assert "0 failed" in result.output
 
         # Verify each env var is reported

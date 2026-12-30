@@ -41,6 +41,10 @@ OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 | `RATE_LIMIT_MAX` | `10` | Maximum calls per rate limit window |
 | `RATE_LIMIT_WINDOW` | `3600` | Rate limit window in seconds |
 | `CALL_USE_LOG_DIR` | `~/.call-use/logs` | Directory for call evidence logs |
+| `CALL_USE_CONTACTS_FILE` | `~/.call-use/contacts.csv` | CSV file for the console contact list (REST API) |
+| `CALL_USE_LLM_MODEL` | `gpt-4o` | OpenAI chat model the worker uses for the conversation |
+| `CALL_USE_LLM_REASONING_EFFORT` | (plugin default) | Reasoning effort for reasoning models such as `gpt-5-mini`: `none`, `minimal`, `low`, `medium`, `high` or `xhigh`. Leave unset for `gpt-4o`/`gpt-4.1`. `none` needs gpt-5.1 or newer (use `minimal` on `gpt-5`/`gpt-5-mini`). `call-use-worker` refuses to start on a known-incompatible combination or an invalid value; `call-use doctor` reports it too. |
+| `CALL_USE_TTS_MODEL` | `gpt-4o-mini-tts` | OpenAI text-to-speech model the worker uses |
 
 ## Setting up LiveKit
 
@@ -69,7 +73,7 @@ OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 1. **Create an OpenAI account** at [platform.openai.com](https://platform.openai.com)
 2. **Create an API key** at [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
-3. call-use uses **GPT-4o** for the LLM and **GPT-4o-mini TTS** for speech synthesis
+3. call-use uses **GPT-4o** for the LLM and **GPT-4o-mini TTS** for speech synthesis by default. Override them on the worker with `CALL_USE_LLM_MODEL` and `CALL_USE_TTS_MODEL`, and set `CALL_USE_LLM_REASONING_EFFORT` when using a reasoning model. Higher effort adds latency before each reply, so `minimal` or `low` suits live calls best (restart `call-use-worker` to apply). These are worker-wide settings, not per-call options.
 
 ## Verifying your configuration
 
@@ -89,9 +93,10 @@ If everything is configured correctly you will see all green checks:
   ✓ SIP_TRUNK_ID set
   ✓ OPENAI_API_KEY set
   ✓ DEEPGRAM_API_KEY set
+  ✓ LLM gpt-4o (reasoning effort: default)
   ✓ LiveKit connection OK
 
-  7 passed, 0 failed
+  8 passed, 0 failed
 ```
 
 If any variables are missing, doctor will flag them with ✗ and exit with code 1.

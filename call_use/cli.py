@@ -242,7 +242,21 @@ def doctor():
             click.echo(click.style(f"  \u2717 {var} missing", fg="red"))
             failed += 1
 
-    # 2. LiveKit connectivity (only if URL + credentials are present)
+    # 2. OpenAI model / reasoning-effort settings
+    from call_use.llm_config import _openai_models, validate_llm_config
+
+    llm_errors = validate_llm_config()
+    if llm_errors:
+        for err in llm_errors:
+            click.echo(click.style(f"  \u2717 {err}", fg="red"))
+        failed += 1
+    else:
+        model, _ = _openai_models()
+        effort = os.environ.get("CALL_USE_LLM_REASONING_EFFORT", "").strip().lower() or "default"
+        click.echo(click.style(f"  \u2713 LLM {model} (reasoning effort: {effort})", fg="green"))
+        passed += 1
+
+    # 3. LiveKit connectivity (only if URL + credentials are present)
     if all(os.environ.get(v) for v in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")):
         ok, msg = _check_livekit_connectivity()
         if ok:
@@ -256,7 +270,7 @@ def doctor():
         click.echo(click.style(f"  \u2717 {msg}", fg="red"))
         failed += 1
 
-    # 3. Summary
+    # 4. Summary
     click.echo()
     click.echo(f"  {passed} passed, {failed} failed")
     sys.exit(0 if failed == 0 else 1)
