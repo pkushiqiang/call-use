@@ -73,6 +73,9 @@ Set these environment variables (or use a `.env` file):
 | `SIP_TRUNK_ID` | Twilio SIP trunk ID configured in LiveKit |
 | `DEEPGRAM_API_KEY` | Deepgram API key for STT |
 | `OPENAI_API_KEY` | OpenAI API key for LLM + TTS |
+| `CALL_USE_LLM_MODEL` | *(optional)* OpenAI LLM model for the worker, default `gpt-4o` |
+| `CALL_USE_LLM_REASONING_EFFORT` | *(optional)* `none`/`minimal`/`low`/`medium`/`high`/`xhigh`, for reasoning models (e.g. `gpt-5-mini`) only |
+| `CALL_USE_TTS_MODEL` | *(optional)* OpenAI TTS model for the worker, default `gpt-4o-mini-tts` |
 
 ### Start the worker
 
@@ -81,6 +84,16 @@ The worker process handles the actual voice pipeline:
 ```bash
 call-use-worker start
 ```
+
+**Or start everything at once** (from a source checkout, after `make setup` and filling in `.env` including `API_KEY`):
+
+```bash
+./start.sh                 # worker + REST API + operator console at http://127.0.0.1:8000/console/
+./start.sh --console-only  # API/console only
+./start.sh --worker-only   # worker only
+```
+
+It binds to `127.0.0.1` by default (`CALL_USE_HOST` / `CALL_USE_PORT` to change). Ctrl-C stops both processes.
 
 ### Make a call
 
