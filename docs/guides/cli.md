@@ -43,7 +43,7 @@ Check that all required environment variables are set and that LiveKit is reacha
 call-use doctor
 ```
 
-The command checks six environment variables (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `SIP_TRUNK_ID`, `OPENAI_API_KEY`, `DEEPGRAM_API_KEY`) and then attempts to connect to your LiveKit server.
+The command checks six environment variables (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `SIP_TRUNK_ID`, `OPENAI_API_KEY`, `DEEPGRAM_API_KEY`), checks that `CALL_USE_LLM_MODEL` and `CALL_USE_LLM_REASONING_EFFORT` are a combination OpenAI accepts, and then attempts to connect to your LiveKit server.
 
 **Example output (all configured):**
 
@@ -54,9 +54,10 @@ The command checks six environment variables (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, 
   ✓ SIP_TRUNK_ID set
   ✓ OPENAI_API_KEY set
   ✓ DEEPGRAM_API_KEY set
+  ✓ LLM gpt-4o (reasoning effort: default)
   ✓ LiveKit connection OK
 
-  7 passed, 0 failed
+  8 passed, 0 failed
 ```
 
 **Example output (partial configuration):**
@@ -68,9 +69,10 @@ The command checks six environment variables (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, 
   ✗ SIP_TRUNK_ID missing
   ✗ OPENAI_API_KEY missing
   ✓ DEEPGRAM_API_KEY set
+  ✓ LLM gpt-4o (reasoning effort: default)
   ✗ LiveKit connection failed: ...
 
-  3 passed, 4 failed
+  4 passed, 4 failed
 ```
 
 **When to use it:**

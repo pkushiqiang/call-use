@@ -1610,3 +1610,131 @@ class TestAgentMain:
         with patch("call_use.agent.cli") as mock_cli:
             main()
             mock_cli.run_app.assert_called_once()
+
+
+class TestOpenAIModelConfig:
+    """CALL_USE_LLM_MODEL / CALL_USE_TTS_MODEL select the OpenAI models."""
+
+    def test_defaults_when_unset(self, monkeypatch):
+        from call_use.agent import DEFAULT_LLM_MODEL, DEFAULT_TTS_MODEL, _openai_models
+
+        monkeypatch.delenv("CALL_USE_LLM_MODEL", raising=False)
+        monkeypatch.delenv("CALL_USE_TTS_MODEL", raising=False)
+        assert _openai_models() == (DEFAULT_LLM_MODEL, DEFAULT_TTS_MODEL)
+        assert _openai_models() == ("gpt-4o", "gpt-4o-mini-tts")
+
+    def test_env_overrides(self, monkeypatch):
+        from call_use.agent import _openai_models
+
+        monkeypatch.setenv("CALL_USE_LLM_MODEL", "gpt-4.1-mini")
+        monkeypatch.setenv("CALL_USE_TTS_MODEL", "tts-1")
+        assert _openai_models() == ("gpt-4.1-mini", "tts-1")
+
+    def test_blank_values_fall_back(self, monkeypatch):
+        from call_use.agent import _openai_models
+
+        monkeypatch.setenv("CALL_USE_LLM_MODEL", "   ")
+        monkeypatch.setenv("CALL_USE_TTS_MODEL", "")
+        assert _openai_models() == ("gpt-4o", "gpt-4o-mini-tts")
+
+    def test_whitespace_is_stripped(self, monkeypatch):
+        from call_use.agent import _openai_models
+
+        monkeypatch.setenv("CALL_USE_LLM_MODEL", " gpt-4o-mini \n")
+        monkeypatch.delenv("CALL_USE_TTS_MODEL", raising=False)
+        assert _openai_models() == ("gpt-4o-mini", "gpt-4o-mini-tts")
+
+    @staticmethod
+    async def _run_capturing_models(agent):
+        from unittest.mock import patch
+
+        ctx = MagicMock()
+        ctx.room = MagicMock()
+        ctx.room.name = "call-test"
+        ctx.room.local_participant = MagicMock()
+        ctx.room.local_participant.identity = "agent-test"
+        ctx.room.on = MagicMock()
+        ctx.api = MagicMock()
+        ctx.api.sip.create_sip_participant = AsyncMock(side_effect=Exception("stop"))
+
+        with patch("call_use.agent.openai.TTS", return_value=MagicMock()) as mock_tts:
+            with patch("call_use.agent.deepgram.STT", return_value=MagicMock()):
+                with patch("call_use.agent.openai.LLM", return_value=MagicMock()) as mock_llm:
+                    with patch("call_use.agent.silero.VAD") as mock_vad:
+                        mock_vad.load.return_value = MagicMock()
+                        with patch("call_use.agent.AgentSession"):
+                            await agent.run(ctx)
+        return mock_llm, mock_tts
+
+    def test_reasoning_effort_unset_is_none(self, monkeypatch):
+        from call_use.agent import _reasoning_effort
+
+        monkeypatch.delenv("CALL_USE_LLM_REASONING_EFFORT", raising=False)
+        assert _reasoning_effort() is None
+        monkeypatch.setenv("CALL_USE_LLM_REASONING_EFFORT", "  ")
+        assert _reasoning_effort() is None
+
+    @pytest.mark.parametrize("value", ["none", "minimal", "low", "medium", "high", "xhigh"])
+    def test_reasoning_effort_valid_values(self, monkeypatch, value):
+        from call_use.agent import _reasoning_effort
+
+        monkeypatch.setenv("CALL_USE_LLM_REASONING_EFFORT", value)
+        assert _reasoning_effort() == value
+
+    def test_reasoning_effort_normalized(self, monkeypatch):
+        from call_use.agent import _reasoning_effort
+
+        monkeypatch.setenv("CALL_USE_LLM_REASONING_EFFORT", " High ")
+        assert _reasoning_effort() == "high"
+
+    def test_reasoning_effort_invalid_ignored_with_warning(self, monkeypatch, caplog):
+        from call_use.agent import _reasoning_effort
+
+        monkeypatch.setenv("CALL_USE_LLM_REASONING_EFFORT", "turbo")
+        with caplog.at_level(logging.WARNING, logger="call_use.llm_config"):
+            assert _reasoning_effort() is None
+        assert "CALL_USE_LLM_REASONING_EFFORT" in caplog.text
+        assert "turbo" in caplog.text
+
+    async def test_run_omits_reasoning_effort_by_default(self, monkeypatch):
+        monkeypatch.delenv("CALL_USE_LLM_MODEL", raising=False)
+        monkeypatch.delenv("CALL_USE_TTS_MODEL", raising=False)
+        monkeypatch.delenv("CALL_USE_LLM_REASONING_EFFORT", raising=False)
+        mock_llm, mock_tts = await self._run_capturing_models(_make_agent())
+        mock_llm.assert_called_once_with(model="gpt-4o")
+        mock_tts.assert_called_once_with(model="gpt-4o-mini-tts", voice="alloy")
+
+    async def test_run_passes_reasoning_effort(self, monkeypatch):
+        monkeypatch.setenv("CALL_USE_LLM_MODEL", "gpt-5-mini")
+        monkeypatch.setenv("CALL_USE_LLM_REASONING_EFFORT", "low")
+        mock_llm, _ = await self._run_capturing_models(_make_agent())
+        mock_llm.assert_called_once_with(model="gpt-5-mini", reasoning_effort="low")
+
+    async def test_run_passes_configured_models(self, monkeypatch):
+        """run() builds the session with the env-configured LLM and TTS models."""
+        from unittest.mock import patch
+
+        monkeypatch.setenv("CALL_USE_LLM_MODEL", "gpt-4.1")
+        monkeypatch.setenv("CALL_USE_TTS_MODEL", "tts-1-hd")
+        monkeypatch.delenv("CALL_USE_LLM_REASONING_EFFORT", raising=False)
+        agent = _make_agent(task=_make_task(voice_id="echo"))
+
+        ctx = MagicMock()
+        ctx.room = MagicMock()
+        ctx.room.name = "call-test"
+        ctx.room.local_participant = MagicMock()
+        ctx.room.local_participant.identity = "agent-test"
+        ctx.room.on = MagicMock()
+        ctx.api = MagicMock()
+        ctx.api.sip.create_sip_participant = AsyncMock(side_effect=Exception("stop"))
+
+        with patch("call_use.agent.openai.TTS", return_value=MagicMock()) as mock_tts:
+            with patch("call_use.agent.deepgram.STT", return_value=MagicMock()):
+                with patch("call_use.agent.openai.LLM", return_value=MagicMock()) as mock_llm:
+                    with patch("call_use.agent.silero.VAD") as mock_vad:
+                        mock_vad.load.return_value = MagicMock()
+                        with patch("call_use.agent.AgentSession"):
+                            await agent.run(ctx)
+
+        mock_llm.assert_called_once_with(model="gpt-4.1")
+        mock_tts.assert_called_once_with(model="tts-1-hd", voice="echo")

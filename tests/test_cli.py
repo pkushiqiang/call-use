@@ -521,7 +521,7 @@ class TestDoctor:
         runner = CliRunner()
         result = runner.invoke(main, ["doctor"])
         assert result.exit_code == 0
-        assert "7 passed, 0 failed" in result.output
+        assert "8 passed, 0 failed" in result.output
         assert "LiveKit connection OK" in result.output
 
     @patch(
