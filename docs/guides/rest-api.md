@@ -16,8 +16,12 @@ app = create_app(api_key="your-secret-key")
 ### Run with Uvicorn
 
 ```bash
-uvicorn server:app --host 0.0.0.0 --port 8000
+uvicorn server:app --host 127.0.0.1 --port 8000
 ```
+
+This binds to loopback only, which is the safe default: the API can place real calls and holds your contact list.
+To reach it from another machine, use an SSH tunnel (`ssh -L 8000:127.0.0.1:8000 host`) or put it behind
+an authenticated reverse proxy with TLS, rather than binding to `0.0.0.0`.
 
 !!! note "Worker required"
     The REST API dispatches calls to the call-use worker. Make sure `call-use-worker start` is running in a separate process.
@@ -272,6 +276,33 @@ Cancel an active call. The agent hangs up immediately.
 curl -X POST http://localhost:8000/calls/call-abcdefgh/cancel \
   -H "X-API-Key: your-secret-key"
 ```
+
+### Contacts: GET /contacts, POST /contacts, DELETE /contacts/{id}
+
+A contact list stored in a CSV file (`CALL_USE_CONTACTS_FILE`, default `~/.call-use/contacts.csv`,
+written with `0600` permissions). The operator console at `/console` uses these endpoints to list contacts
+and pick one to call.
+
+```bash
+curl -X POST http://localhost:8000/contacts -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Dentist", "phone": "+12025551234", "notes": "Ask for Dr. Lee"}'
+# 201 {"id": "3f9a1c2b", "name": "Dentist", "phone": "+12025551234", "notes": "Ask for Dr. Lee"}
+
+curl http://localhost:8000/contacts -H "X-API-Key: $API_KEY"
+# {"contacts": [...]}
+
+curl -X DELETE http://localhost:8000/contacts/3f9a1c2b -H "X-API-Key: $API_KEY"
+```
+
+| Field | Rules |
+|-------|-------|
+| `name` | Required, 1–100 characters |
+| `phone` | Same validation as `POST /calls` (+1 E.164); `400` if invalid |
+| `notes` | Optional, up to 500 characters; passed to the AI as `user_info.contact_notes` when calling from the console |
+
+The list holds up to 1000 contacts (`409` when full). You can also edit the CSV by hand
+(header `name,phone,notes,id`); rows with an invalid phone number or no name are skipped.
 
 ## Rate limiting
 

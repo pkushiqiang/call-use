@@ -16,6 +16,7 @@ from livekit.api import LiveKitAPI, SendDataRequest
 from livekit.protocol.models import DataPacket
 from pydantic import BaseModel, Field
 
+from call_use.contacts import ContactListFull, ContactStore
 from call_use.operator_stream import stream_call_events
 from call_use.phone import validate_caller_id, validate_phone_number
 from call_use.rate_limit import RateLimiter
@@ -40,6 +41,12 @@ class CreateCallRequest(BaseModel):
     recording_disclaimer: str | None = Field(default=None, max_length=500)
 
 
+class CreateContactRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    phone: str = Field(..., min_length=1, max_length=32)
+    notes: str = Field(default="", max_length=500)
+
+
 class CreateCallResponse(BaseModel):
     task_id: str
     status: str
@@ -53,8 +60,12 @@ class CallStatusResponse(BaseModel):
     participants: list[str]
 
 
-def create_app(api_key: str | None = None) -> FastAPI:
-    """Create Call-Use FastAPI application."""
+def create_app(api_key: str | None = None, contacts: ContactStore | None = None) -> FastAPI:
+    """Create Call-Use FastAPI application.
+
+    ``contacts`` defaults to a CSV store at ``CALL_USE_CONTACTS_FILE`` or
+    ``~/.call-use/contacts.csv``.
+    """
     api_key = api_key or os.environ.get("API_KEY")
     if not api_key:
         raise RuntimeError("API_KEY required")
@@ -129,6 +140,29 @@ def create_app(api_key: str | None = None) -> FastAPI:
             )
         )
         return str(token.to_jwt())
+
+    contact_store = contacts or ContactStore()
+
+    # Sync handlers: FastAPI runs them in a threadpool, so file I/O doesn't block the loop.
+    @app.get("/contacts", dependencies=[Depends(verify_api_key_dep)])
+    def list_contacts():
+        return {"contacts": [c.model_dump() for c in contact_store.list_all()]}
+
+    @app.post("/contacts", status_code=201, dependencies=[Depends(verify_api_key_dep)])
+    def create_contact(req: CreateContactRequest):
+        try:
+            contact = contact_store.add(req.name, req.phone, req.notes)
+        except ContactListFull as e:
+            raise HTTPException(409, str(e))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return contact.model_dump()
+
+    @app.delete("/contacts/{contact_id}", dependencies=[Depends(verify_api_key_dep)])
+    def delete_contact(contact_id: str):
+        if not contact_store.delete(contact_id):
+            raise HTTPException(404, "Contact not found")
+        return {"status": "deleted", "id": contact_id}
 
     @app.get("/console-config", dependencies=[Depends(verify_api_key_dep)])
     async def console_config():

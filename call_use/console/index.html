@@ -17,6 +17,26 @@
     <p>Start a call, follow the conversation, and steer the AI as it talks.</p>
   </header>
   <main>
+    <section class="card contacts" aria-labelledby="contacts-title">
+      <h2 id="contacts-title">Contacts</h2>
+      <p class="hint">Saved on the server in a CSV file. Enter your API key below, then load
+        the list. Pick a contact to fill in the destination number.</p>
+      <div class="controls">
+        <button id="load-contacts" type="button">Load contacts</button>
+        <span id="contacts-status" role="status"></span>
+      </div>
+      <ul id="contact-list" aria-label="Saved contacts"></ul>
+      <form id="add-contact" class="inline">
+        <label for="contact-name">Name</label>
+        <input id="contact-name" maxlength="100" required autocomplete="off">
+        <label for="contact-phone">Phone</label>
+        <input id="contact-phone" type="tel" maxlength="32" placeholder="+14155550123" required>
+        <label for="contact-notes">Notes for the AI (optional)</label>
+        <input id="contact-notes" maxlength="500" autocomplete="off"
+          placeholder="Ask for the billing department">
+        <button id="add-contact-btn">Add contact</button>
+      </form>
+    </section>
     <section class="card" aria-labelledby="call-title">
       <h2 id="call-title">Call controls</h2>
       <p id="status" role="status">No call started</p>
@@ -25,11 +45,12 @@
         <input id="key" type="password" required autocomplete="off">
         <label for="phone">Destination number</label>
         <input id="phone" type="tel" placeholder="+14155550123" required>
+        <p id="selected-contact" class="hint" role="status"></p>
         <label for="instructions">Instructions before dialing</label>
         <textarea id="instructions" maxlength="5000" rows="5" required
           placeholder="Explain why you’re calling and what you want the AI to do."></textarea>
         <button id="start">Start call</button>
-        <p class="hint">Starts a real phone call. Charges and recording may apply.</p>
+        <p class="hint">Starts a real phone call. Charges and recording may apply. A chosen contact's name and notes are shared with the AI for the call.</p>
       </form>
       <div class="controls">
         <a id="listen" hidden target="_blank" rel="noopener noreferrer">Listen in Meet</a>

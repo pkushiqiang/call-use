@@ -7,8 +7,10 @@ const stateNames = {
 };
 let current = null;
 let starting = false;
+let contacts = [];
+let selected = null;
 
-async function request(key, path, body, signal) {
+async function request(key, path, body, signal, method) {
   const headers = {"X-API-Key": key};
   const options = {headers, signal, cache: "no-store"};
   if (body !== undefined) {
@@ -16,6 +18,7 @@ async function request(key, path, body, signal) {
     options.method = "POST";
     options.body = JSON.stringify(body);
   }
+  if (method) options.method = method;
   const response = await fetch(path, options);
   if (!response.ok) {
     const error = new Error(`Request failed (HTTP ${response.status}).`);
@@ -137,6 +140,104 @@ async function readTranscript(call) {
   }
 }
 
+// ---- Contacts ----
+
+function selectContact(contact) {
+  selected = contact;
+  if (contact) $("phone").value = contact.phone;
+  $("selected-contact").textContent = contact ? `Calling ${contact.name}` : "";
+  renderContacts();
+}
+
+function renderContacts() {
+  const items = contacts.map((contact) => {
+    const item = document.createElement("li");
+    if (selected?.id === contact.id) item.className = "selected";
+    const who = document.createElement("span");
+    who.className = "who";
+    const name = document.createElement("strong");
+    name.textContent = contact.name;
+    who.append(name, document.createTextNode(" · " + contact.phone));
+    if (contact.notes) {
+      const notes = document.createElement("span");
+      notes.className = "notes";
+      notes.textContent = contact.notes;
+      who.append(notes);
+    }
+    const call = document.createElement("button");
+    call.type = "button";
+    call.textContent = "Call";
+    call.addEventListener("click", () => selectContact(contact));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Delete";
+    remove.addEventListener("click", () => deleteContact(contact));
+    item.append(who, call, remove);
+    return item;
+  });
+  $("contact-list").replaceChildren(...items);
+}
+
+async function loadContacts() {
+  const key = $("key").value;
+  if (!key) {
+    $("contacts-status").textContent = "Enter your API key first.";
+    return;
+  }
+  $("contacts-status").textContent = "Loading…";
+  try {
+    const response = await request(key, "/contacts");
+    contacts = (await response.json()).contacts;
+    if (selected && !contacts.some((c) => c.id === selected.id)) selectContact(null);
+    renderContacts();
+    $("contacts-status").textContent = contacts.length ? `${contacts.length} contacts` : "No contacts yet.";
+  } catch (error) {
+    $("contacts-status").textContent = error.message;
+  }
+}
+
+async function deleteContact(contact) {
+  if (!window.confirm(`Delete ${contact.name}?`)) return;
+  try {
+    await request($("key").value, `/contacts/${encodeURIComponent(contact.id)}`, undefined, undefined, "DELETE");
+    if (selected?.id === contact.id) selectContact(null);
+  } catch (error) {
+    $("contacts-status").textContent = error.message;
+    return;
+  }
+  await loadContacts();
+}
+
+$("load-contacts").addEventListener("click", () => loadContacts());
+$("phone").addEventListener("input", () => {
+  if (selected && $("phone").value.trim() !== selected.phone) selectContact(null);
+});
+$("add-contact").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const key = $("key").value;
+  const body = {
+    name: $("contact-name").value.trim(),
+    phone: $("contact-phone").value.trim(),
+    notes: $("contact-notes").value.trim(),
+  };
+  if (!key) {
+    $("contacts-status").textContent = "Enter your API key first.";
+    return;
+  }
+  if (!body.name || !body.phone) return;
+  try {
+    await request(key, "/contacts", body);
+    $("contact-name").value = "";
+    $("contact-phone").value = "";
+    $("contact-notes").value = "";
+  } catch (error) {
+    const reason = error.status === 400 ? " Check the phone number (+1 E.164, e.g. +14155550123)." : "";
+    $("contacts-status").textContent = error.message + reason;
+    return;
+  }
+  await loadContacts();
+});
+
 $("dial").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (starting || (current && current.state !== "ended")) return;
@@ -151,7 +252,12 @@ $("dial").addEventListener("submit", async (event) => {
     const config = await request(key, "/console-config");
     const {livekit_url: url} = await config.json();
     if (!url) throw new Error("Set LIVEKIT_URL on the server before starting a call.");
-    const response = await request(key, "/calls", {phone_number: phone, instructions});
+    const payload = {phone_number: phone, instructions};
+    if (selected && selected.phone === phone) {
+      payload.user_info = {contact_name: selected.name};
+      if (selected.notes) payload.user_info.contact_notes = selected.notes;
+    }
+    const response = await request(key, "/calls", payload);
     const data = await response.json();
     const call = {
       key, url, id: data.task_id, state: "dialing", revision: 0, abort: new AbortController(),
