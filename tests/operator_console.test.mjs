@@ -189,3 +189,131 @@ test("adds and deletes contacts through the API", async () => {
   assert.equal($("contact-list").nodes.length, 0);
   assert.equal($("contacts-status").textContent, "No contacts yet.");
 });
+
+function layoutBrowser({storage} = {}) {
+  const requests = [];
+  const nodes = new Map();
+  function element() {
+    return {
+      value: "", nodes: [], handlers: {}, attrs: {}, hidden: false,
+      addEventListener(name, handler) { this.handlers[name] = handler; },
+      append(...n) { this.nodes.push(...n); },
+      replaceChildren(...n) { this.nodes = n; },
+      setAttribute(name, value) { this.attrs[name] = value; },
+      hasAttribute(name) { return Object.hasOwn(this, name); },
+      removeAttribute(name) { delete this[name]; },
+    };
+  }
+  const $ = (id) => { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); };
+  const window = {addEventListener() {}, confirm: () => true};
+  if (storage) window.localStorage = storage;
+  runInNewContext(source, {
+    fetch: async (path) => { requests.push(path); return new Promise(() => {}); },
+    AbortController, TextDecoderStream, URL, URLSearchParams, encodeURIComponent,
+    document: {getElementById: $, createElement: element, createTextNode: (t) => t},
+    window,
+  });
+  return {$, requests};
+}
+
+test("the arrow collapses and expands the contacts pane and remembers the choice", () => {
+  const saved = new Map();
+  const storage = {getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v)};
+  const {$} = layoutBrowser({storage});
+  assert.equal($("contacts-body").hidden, false);
+
+  $("toggle-contacts").handlers.click();
+  assert.equal($("contacts-body").hidden, true);
+  assert.equal($("toggle-contacts").attrs["aria-expanded"], "false");
+  assert.equal($("toggle-contacts").attrs["aria-label"], "Expand contacts");
+  assert.equal(saved.get("contactsCollapsed"), "1");
+
+  $("toggle-contacts").handlers.click();
+  assert.equal($("contacts-body").hidden, false);
+  assert.equal($("toggle-contacts").attrs["aria-expanded"], "true");
+  assert.equal(saved.get("contactsCollapsed"), "0");
+
+  // A new page load starts collapsed when that was the last choice.
+  saved.set("contactsCollapsed", "1");
+  const reloaded = layoutBrowser({storage});
+  assert.equal(reloaded.$("contacts-body").hidden, true);
+});
+
+test("the toggle still works when storage is unavailable", () => {
+  const storage = {getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); }};
+  const {$} = layoutBrowser({storage});
+  $("toggle-contacts").handlers.click();
+  assert.equal($("contacts-body").hidden, true);
+});
+
+test("starting a call without an API key explains where to enter it", async () => {
+  const {$, requests} = layoutBrowser();
+  $("phone").value = "+12025551234";
+  $("instructions").value = "hello";
+  await $("dial").handlers.submit({preventDefault() {}});
+  assert.equal($("error").textContent, "Enter your API key at the top first.");
+  assert.deepEqual(requests, []);
+});
+
+function configBrowser(fetchImpl) {
+  const nodes = new Map();
+  function element() {
+    return {
+      value: "", nodes: [], handlers: {}, attrs: {}, hidden: false,
+      addEventListener(name, handler) { this.handlers[name] = handler; },
+      append(...n) { this.nodes.push(...n); },
+      replaceChildren(...n) { this.nodes = n; },
+      setAttribute(name, value) { this.attrs[name] = value; },
+      hasAttribute(name) { return Object.hasOwn(this, name); },
+      removeAttribute(name) { delete this[name]; },
+    };
+  }
+  const $ = (id) => { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); };
+  runInNewContext(source, {
+    fetch: fetchImpl, AbortController, TextDecoderStream, URL, URLSearchParams, encodeURIComponent,
+    document: {getElementById: $, createElement: element, createTextNode: (t) => t},
+    window: {addEventListener() {}, confirm: () => true},
+  });
+  return $;
+}
+
+test("entering the API key shows the LLM and reasoning effort in Call controls", async () => {
+  const calls = [];
+  const $ = configBrowser(async (path, options) => {
+    calls.push([path, options.headers["X-API-Key"]]);
+    return Response.json({livekit_url: "wss://x", llm_model: "gpt-5.4", reasoning_effort: "none"});
+  });
+  $("key").value = "secret";
+  await $("key").handlers.change();
+  assert.deepEqual(calls, [["/console-config", "secret"]]);
+  assert.equal($("llm-model").textContent, "gpt-5.4");
+  assert.equal($("reasoning-effort").textContent, "none");
+
+  // Same key again: no extra request.
+  await $("key").handlers.change();
+  assert.equal(calls.length, 1);
+});
+
+test("a rejected API key is reported in the model settings", async () => {
+  const $ = configBrowser(async () => new Response("", {status: 401}));
+  $("key").value = "wrong";
+  await $("key").handlers.change();
+  assert.equal($("llm-model").textContent, "API key not accepted");
+  assert.equal($("reasoning-effort").textContent, "–");
+});
+
+test("starting a call refreshes the model settings from the same config request", async () => {
+  const $ = configBrowser(async (path) => {
+    if (path === "/console-config") {
+      return Response.json({livekit_url: "wss://x", llm_model: "gpt-4o", reasoning_effort: "default"});
+    }
+    if (path === "/calls") return Response.json({task_id: "call-1", livekit_token: "t"});
+    return new Promise(() => {});
+  });
+  $("key").value = "secret";
+  $("phone").value = "+12025551234";
+  $("instructions").value = "hi";
+  await $("dial").handlers.submit({preventDefault() {}});
+  assert.equal($("llm-model").textContent, "gpt-4o");
+  assert.equal($("reasoning-effort").textContent, "default");
+});

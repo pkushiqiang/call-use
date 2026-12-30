@@ -17,6 +17,7 @@ from livekit.protocol.models import DataPacket
 from pydantic import BaseModel, Field
 
 from call_use.contacts import ContactListFull, ContactStore
+from call_use.llm_config import _openai_models, _reasoning_config_error, _reasoning_effort
 from call_use.operator_stream import stream_call_events
 from call_use.phone import validate_caller_id, validate_phone_number
 from call_use.rate_limit import RateLimiter
@@ -166,7 +167,17 @@ def create_app(api_key: str | None = None, contacts: ContactStore | None = None)
 
     @app.get("/console-config", dependencies=[Depends(verify_api_key_dep)])
     async def console_config():
-        return {"livekit_url": os.environ.get("LIVEKIT_URL", "")}
+        llm_model, tts_model = _openai_models()
+        effort = _reasoning_effort()
+        # Mirror what the worker does: an incompatible effort is not sent.
+        if _reasoning_config_error(llm_model, effort):
+            effort = None
+        return {
+            "livekit_url": os.environ.get("LIVEKIT_URL", ""),
+            "llm_model": llm_model,
+            "reasoning_effort": effort or "default",
+            "tts_model": tts_model,
+        }
 
     @app.get("/calls/{call_id}/events", dependencies=[Depends(verify_api_key_dep)])
     async def call_events(call_id: str):

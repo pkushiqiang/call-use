@@ -18,6 +18,8 @@ def test_console_requires_server_api_key(monkeypatch):
 
 def test_console_files_are_served_without_exposing_credentials(monkeypatch):
     monkeypatch.setenv("LIVEKIT_URL", "wss://example.test")
+    for name in ("CALL_USE_LLM_MODEL", "CALL_USE_TTS_MODEL", "CALL_USE_LLM_REASONING_EFFORT"):
+        monkeypatch.delenv(name, raising=False)
     client = TestClient(server.create_app(api_key="local-test-key"))
     page = client.get("/console/")
     assert page.status_code == 200
@@ -28,8 +30,30 @@ def test_console_files_are_served_without_exposing_credentials(monkeypatch):
     assert client.get("/console-config").status_code == 422
     headers = {"X-API-Key": "local-test-key"}
     assert client.get("/console-config", headers=headers).json() == {
-        "livekit_url": "wss://example.test"
+        "livekit_url": "wss://example.test",
+        "llm_model": "gpt-4o",
+        "reasoning_effort": "default",
+        "tts_model": "gpt-4o-mini-tts",
     }
+
+
+@pytest.mark.parametrize(
+    "model,effort,shown",
+    [
+        ("gpt-5.4", "none", "none"),
+        ("gpt-5-mini", "low", "low"),
+        ("gpt-5-mini", "none", "default"),  # incompatible: the worker won't send it
+        ("gpt-4o", "high", "default"),  # not a reasoning model
+        ("gpt-5.4", "turbo", "default"),  # invalid value
+    ],
+)
+def test_console_config_reports_effective_model_settings(monkeypatch, model, effort, shown):
+    monkeypatch.setenv("CALL_USE_LLM_MODEL", model)
+    monkeypatch.setenv("CALL_USE_LLM_REASONING_EFFORT", effort)
+    client = TestClient(server.create_app(api_key="k"))
+    body = client.get("/console-config", headers={"X-API-Key": "k"}).json()
+    assert body["llm_model"] == model
+    assert body["reasoning_effort"] == shown
 
 
 def test_events_require_auth_and_are_scoped_to_a_dispatched_call(monkeypatch):

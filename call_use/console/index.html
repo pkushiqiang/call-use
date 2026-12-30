@@ -17,10 +17,20 @@
     <p>Start a call, follow the conversation, and steer the AI as it talks.</p>
   </header>
   <main>
+    <section class="card key-bar" aria-label="API key">
+      <label for="key">Local API key</label>
+      <input id="key" form="dial" type="password" required autocomplete="off">
+      <p class="hint">Used for contacts and calls. It stays in this page only.</p>
+    </section>
     <section class="card contacts" aria-labelledby="contacts-title">
-      <h2 id="contacts-title">Contacts</h2>
-      <p class="hint">Saved on the server in a CSV file. Enter your API key below, then load
-        the list. Pick a contact to fill in the destination number.</p>
+      <div class="card-header">
+        <h2 id="contacts-title">Contacts</h2>
+        <button id="toggle-contacts" class="toggle" type="button"
+          aria-expanded="true" aria-controls="contacts-body" aria-label="Collapse contacts"></button>
+      </div>
+      <div id="contacts-body">
+      <p class="hint">Saved on the server in a CSV file. Load the list, then pick a contact
+        to fill in the destination number.</p>
       <div class="controls">
         <button id="load-contacts" type="button">Load contacts</button>
         <span id="contacts-status" role="status"></span>
@@ -36,13 +46,12 @@
           placeholder="Ask for the billing department">
         <button id="add-contact-btn">Add contact</button>
       </form>
+      </div>
     </section>
     <section class="card" aria-labelledby="call-title">
       <h2 id="call-title">Call controls</h2>
       <p id="status" role="status">No call started</p>
       <form id="dial">
-        <label for="key">Local API key</label>
-        <input id="key" type="password" required autocomplete="off">
         <label for="phone">Destination number</label>
         <input id="phone" type="tel" placeholder="+14155550123" required>
         <p id="selected-contact" class="hint" role="status"></p>
@@ -60,6 +69,11 @@
         <button id="end" type="button" disabled>End call</button>
       </div>
       <p id="error" role="alert"></p>
+      <dl id="model-info" class="model-info" aria-label="AI model settings">
+        <dt>LLM</dt><dd id="llm-model">Enter your API key to load</dd>
+        <dt>Reasoning effort</dt><dd id="reasoning-effort">–</dd>
+      </dl>
+      <p class="hint">Set on the server (CALL_USE_LLM_MODEL, CALL_USE_LLM_REASONING_EFFORT).</p>
     </section>
     <section class="card chat" aria-labelledby="chat-title">
       <h2 id="chat-title">Agent chat</h2>
