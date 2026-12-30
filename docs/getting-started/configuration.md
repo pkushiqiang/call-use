@@ -40,7 +40,7 @@ OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 | `API_KEY` | (none) | API key for REST API authentication |
 | `RATE_LIMIT_MAX` | `10` | Maximum calls per rate limit window |
 | `RATE_LIMIT_WINDOW` | `3600` | Rate limit window in seconds |
-| `CALL_USE_LOG_DIR` | `~/.call-use/logs` | Directory for call evidence logs |
+| `CALL_USE_LOG_DIR` | `~/.call-use/logs` | One JSON record per finished call (transcript, events, metadata); also what the console's Call history page lists |
 | `CALL_USE_CONTACTS_FILE` | `~/.call-use/contacts.csv` | CSV file for the console contact list (REST API) |
 | `CALL_USE_LLM_MODEL` | `gpt-4o` | OpenAI chat model the worker uses for the conversation |
 | `CALL_USE_LLM_REASONING_EFFORT` | (plugin default) | Reasoning effort for reasoning models such as `gpt-5-mini`: `none`, `minimal`, `low`, `medium`, `high` or `xhigh`. Leave unset for `gpt-4o`/`gpt-4.1`. `none` needs gpt-5.1 or newer (use `minimal` on `gpt-5`/`gpt-5-mini`). `call-use-worker` refuses to start on a known-incompatible combination or an invalid value; `call-use doctor` reports it too. |

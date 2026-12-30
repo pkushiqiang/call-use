@@ -5,6 +5,25 @@ const stateNames = {
   dialing: "Dialing", connected: "AI active", human_takeover: "Human takeover",
   awaiting_approval: "Awaiting approval", ended: "Call ended", ending: "End requested",
 };
+// The API key is kept for this browser tab only, so it survives moving between
+// the console and the history page but not closing the tab.
+function savedKey() {
+  try {
+    return window.sessionStorage?.getItem("callUseApiKey") || "";
+  } catch {
+    return "";
+  }
+}
+
+function saveKey(value) {
+  try {
+    if (value) window.sessionStorage?.setItem("callUseApiKey", value);
+    else window.sessionStorage?.removeItem("callUseApiKey");
+  } catch {
+    // Storage unavailable: the key just has to be re-entered on each page.
+  }
+}
+
 let current = null;
 let starting = false;
 let contacts = [];
@@ -165,7 +184,10 @@ async function refreshModelInfo() {
   }
 }
 
-$("key").addEventListener("change", () => refreshModelInfo());
+$("key").addEventListener("change", async () => {
+  saveKey($("key").value);
+  await refreshModelInfo();
+});
 
 // ---- Contacts ----
 
@@ -386,3 +408,7 @@ $("resume").addEventListener("click", () => control("resume"));
 $("end").addEventListener("click", () => control("cancel"));
 window.addEventListener("pagehide", () => current?.abort.abort());
 render();
+if (!$("key").value && savedKey()) {
+  $("key").value = savedKey();
+  void refreshModelInfo();
+}

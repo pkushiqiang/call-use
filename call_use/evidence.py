@@ -15,7 +15,33 @@ from call_use.models import (
 )
 
 logger = logging.getLogger(__name__)
-LOGS_DIR = Path(os.environ.get("CALL_USE_LOG_DIR", Path.home() / ".call-use" / "logs"))
+
+# Tests (or embedders) may set this to force a directory; otherwise history_dir()
+# resolves it from the environment at write time, so a .env loaded after import
+# is still honoured.
+LOGS_DIR: Path | None = None
+
+
+def history_dir() -> Path:
+    """Directory holding one JSON record per finished call (the call history).
+
+    ``CALL_USE_LOG_DIR`` if set, else ``~/.call-use/logs``.
+    """
+    if LOGS_DIR is not None:
+        return Path(LOGS_DIR)
+    value = os.environ.get("CALL_USE_LOG_DIR", "").strip()
+    return Path(value).expanduser() if value else Path.home() / ".call-use" / "logs"
+
+
+def _effective_llm_settings() -> tuple[str, str]:
+    """(llm_model, reasoning_effort) as the worker actually uses them."""
+    from call_use.llm_config import _openai_models, _reasoning_config_error, _reasoning_effort
+
+    model, _ = _openai_models()
+    effort = _reasoning_effort()
+    if _reasoning_config_error(model, effort):
+        effort = None
+    return model, effort or "default"
 
 
 class EvidencePipeline:
@@ -115,23 +141,33 @@ class EvidencePipeline:
         )
 
     def finalize(self, disposition: DispositionEnum) -> CallOutcome:
-        """Build CallOutcome and write JSON log file."""
+        """Build CallOutcome and write it to the call history directory."""
+        ended_at = time.time()
+        llm_model, reasoning_effort = _effective_llm_settings()
+        user_info = self.task.user_info or {}
         outcome = CallOutcome(
             task_id=self.task.task_id,
             transcript=list(self._transcript),
             events=list(self._events),
-            duration_seconds=time.time() - self._started_at,
+            duration_seconds=ended_at - self._started_at,
             disposition=disposition,
             metadata={
                 "phone_number": self.task.phone_number,
                 "caller_id": self.task.caller_id,
+                "contact_name": user_info.get("contact_name"),
+                "instructions": self.task.instructions,
+                "started_at": self._started_at,
+                "ended_at": ended_at,
+                "llm_model": llm_model,
+                "reasoning_effort": reasoning_effort,
             },
         )
-        # Write JSON log
+        # Write the history record
         try:
-            LOGS_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
-            os.chmod(LOGS_DIR, 0o700)
-            log_path = LOGS_DIR / f"{self.task.task_id}.json"
+            log_dir = history_dir()
+            log_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+            os.chmod(log_dir, 0o700)
+            log_path = log_dir / f"{self.task.task_id}.json"
             fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with open(fd, "w") as f:
                 json.dump(outcome.model_dump(mode="json"), f, indent=2)

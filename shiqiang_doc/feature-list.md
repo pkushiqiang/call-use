@@ -89,7 +89,7 @@ See [architecture.md](architecture.md) for how these pieces fit together.
 - **Event types:** `state_change`, `transcript`, `dtmf`, `approval_request`, `approval_response`, `takeover`, `resume`, `error`, `call_complete`.
 - **Error codes:** `dial_failed`, `no_answer`, `busy`, `voicemail`, `mid_call_drop`, `timeout`, `provider_error`, `rate_limited`, `cancelled`, `worker_not_running`, `configuration_error`.
 - **Call states:** `created`, `dialing`, `ringing`, `connected`, `in_ivr`, `on_hold`, `in_conversation`, `awaiting_approval`, `human_takeover`, `ended`.
-- **Local evidence log:** `~/.call-use/logs/<task_id>.json`, written with 0600 permissions.
+- **Call history:** `~/.call-use/logs/<task_id>.json` (`CALL_USE_LOG_DIR`), written with 0600 permissions, with start/end time, contact, instructions, model and reasoning effort. The console's **Call history** page lists, shows and deletes them (`GET/DELETE /history`).
 - **Room metadata:** the live state and the final outcome are written there, so stateless clients can poll.
 
 ## 7. Safety guardrails

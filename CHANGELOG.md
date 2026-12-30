@@ -5,6 +5,7 @@ All notable changes to call-use will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- Call history: the per-call records in `CALL_USE_LOG_DIR` (default `~/.call-use/logs`) now also store start/end time, contact, instructions, model and reasoning effort; `GET/DELETE /history` endpoints and a console **Call history** page to browse, read and delete them
 - `CALL_USE_LLM_MODEL` and `CALL_USE_TTS_MODEL` env vars make the worker's OpenAI LLM and TTS models configurable (defaults unchanged: `gpt-4o`, `gpt-4o-mini-tts`)
 - Contact list: `GET/POST /contacts`, `DELETE /contacts/{id}` backed by a CSV file (`CALL_USE_CONTACTS_FILE`), shown in the operator console where you can pick a contact to call
 - `CALL_USE_LLM_REASONING_EFFORT` sets reasoning effort for reasoning models (`none`–`xhigh`); unset keeps the LiveKit plugin default. `call-use-worker` exits with an explanation (and `call-use doctor` flags it) when the model and effort are a combination OpenAI rejects, e.g. any effort on `gpt-4o` or `none` on `gpt-5-mini`
@@ -12,6 +13,7 @@ All notable changes to call-use will be documented in this file.
 - `start.sh` starts the voice worker and the REST API + operator console together on `127.0.0.1:8000`, checks `.env`/`API_KEY` and the model settings first, and stops both on Ctrl-C or if either exits
 
 ### Changed
+- Tests no longer write call records into the real `~/.call-use` folder
 - REST API guide now runs Uvicorn on `127.0.0.1` instead of `0.0.0.0`
 
 ## [0.1.1] — 2026-03-15
