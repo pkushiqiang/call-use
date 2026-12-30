@@ -59,7 +59,7 @@ version = {attr = "call_use._version.__version__"}
 include = ["call_use*"]
 
 [tool.setuptools.package-data]
-call_use = ["py.typed"]
+call_use = ["py.typed", "console/*.html", "console/*.css", "console/*.js"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

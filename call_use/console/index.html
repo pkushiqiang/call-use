@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>TalkTo | Call Console</title>
+  <link rel="stylesheet" href="./console.css">
+  <script src="./console.js" defer></script>
+</head>
+<body>
+  <header>
+    <p class="eyebrow">TALKTO / OPERATOR CONSOLE</p>
+    <h1>Phone calls</h1>
+    <p>Start a call, follow the conversation, and steer the AI as it talks.</p>
+  </header>
+  <main>
+    <section class="card" aria-labelledby="call-title">
+      <h2 id="call-title">Call controls</h2>
+      <p id="status" role="status">No call started</p>
+      <form id="dial">
+        <label for="key">Local API key</label>
+        <input id="key" type="password" required autocomplete="off">
+        <label for="phone">Destination number</label>
+        <input id="phone" type="tel" placeholder="+14155550123" required>
+        <label for="instructions">Instructions before dialing</label>
+        <textarea id="instructions" maxlength="5000" rows="5" required
+          placeholder="Explain why you’re calling and what you want the AI to do."></textarea>
+        <button id="start">Start call</button>
+        <p class="hint">Starts a real phone call. Charges and recording may apply.</p>
+      </form>
+      <div class="controls">
+        <a id="listen" hidden target="_blank" rel="noopener noreferrer">Listen in Meet</a>
+        <button id="takeover" type="button" disabled>Take over</button>
+        <a id="join" hidden target="_blank" rel="noopener noreferrer">Join LiveKit Meet</a>
+        <button id="resume" type="button" disabled>Hand back to AI</button>
+        <button id="end" type="button" disabled>End call</button>
+      </div>
+      <p id="error" role="alert"></p>
+    </section>
+    <section class="card chat" aria-labelledby="chat-title">
+      <h2 id="chat-title">Agent chat</h2>
+      <p class="hint">Your notes go to the AI. Replies shown here are what it says
+        on the call, not private text responses. Never send PINs or verification codes.</p>
+      <p id="stream-status" role="status">Live transcript starts when you place a call.</p>
+      <div id="messages" role="log" aria-label="Call conversation"></div>
+      <form id="chat">
+        <label for="note">Tell the AI</label>
+        <textarea id="note" rows="2" maxlength="2000" required disabled
+          placeholder="Ask whether the credit has any conditions."></textarea>
+        <button id="send" disabled>Send instruction</button>
+      </form>
+      <p id="chat-status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

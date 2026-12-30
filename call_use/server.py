@@ -6,13 +6,17 @@ import json
 import os
 import secrets
 from datetime import timedelta
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from livekit import api
 from livekit.api import LiveKitAPI, SendDataRequest
 from livekit.protocol.models import DataPacket
 from pydantic import BaseModel, Field
 
+from call_use.operator_stream import stream_call_events
 from call_use.phone import validate_caller_id, validate_phone_number
 from call_use.rate_limit import RateLimiter
 
@@ -56,6 +60,7 @@ def create_app(api_key: str | None = None) -> FastAPI:
         raise RuntimeError("API_KEY required")
 
     app = FastAPI(title="Call-Use API")
+    app.mount("/console", StaticFiles(directory=Path(__file__).with_name("console"), html=True))
 
     # In-memory call registry (call_id → room_name)
     # WARNING: This state is lost on server restart. For production deployments,
@@ -106,6 +111,38 @@ def create_app(api_key: str | None = None) -> FastAPI:
         if not room_name:
             raise HTTPException(404, f"Call {call_id} not found")
         return room_name
+
+    def _monitor_token(room_name: str, identity: str) -> str:
+        token = api.AccessToken(
+            os.environ.get("LIVEKIT_API_KEY", ""),
+            os.environ.get("LIVEKIT_API_SECRET", ""),
+        )
+        token.with_identity(identity)
+        token.with_ttl(timedelta(hours=2))
+        token.with_grants(
+            api.VideoGrants(
+                room_join=True,
+                room=room_name,
+                can_subscribe=True,
+                can_publish=False,
+                can_publish_data=False,
+            )
+        )
+        return str(token.to_jwt())
+
+    @app.get("/console-config", dependencies=[Depends(verify_api_key_dep)])
+    async def console_config():
+        return {"livekit_url": os.environ.get("LIVEKIT_URL", "")}
+
+    @app.get("/calls/{call_id}/events", dependencies=[Depends(verify_api_key_dep)])
+    async def call_events(call_id: str):
+        room_name = _get_room_name(call_id)
+        token = _monitor_token(room_name, f"events-{secrets.token_hex(8)}")
+        return StreamingResponse(
+            stream_call_events(os.environ.get("LIVEKIT_URL", ""), token),
+            media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.post("/calls", dependencies=[Depends(verify_api_key_dep)])
     async def create_call(req: CreateCallRequest, x_api_key: str = Header()):
@@ -158,28 +195,11 @@ def create_app(api_key: str | None = None) -> FastAPI:
 
         call_rooms[task_id] = room_name
 
-        # Generate subscribe-only monitor token
-        monitor_token = api.AccessToken(
-            os.environ.get("LIVEKIT_API_KEY", ""),
-            os.environ.get("LIVEKIT_API_SECRET", ""),
-        )
-        monitor_token.with_identity(f"monitor-{task_id}")
-        monitor_token.with_ttl(timedelta(hours=2))
-        monitor_token.with_grants(
-            api.VideoGrants(
-                room_join=True,
-                room=room_name,
-                can_subscribe=True,
-                can_publish=False,
-                can_publish_data=False,
-            )
-        )
-
         return CreateCallResponse(
             task_id=task_id,
             status="dialing",
             room_name=room_name,
-            livekit_token=monitor_token.to_jwt(),
+            livekit_token=_monitor_token(room_name, f"monitor-{task_id}"),
         )
 
     @app.get("/calls/{call_id}", dependencies=[Depends(verify_api_key_dep)])
